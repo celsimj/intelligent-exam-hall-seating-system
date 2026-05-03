@@ -1,0 +1,9 @@
+flask==3.0.0
+flask-cors==4.0.0
+mysql-connector-python==8.2.0
+pandas==2.1.4
+openpyxl==3.1.2
+google-generativeai==0.3.2
+reportlab==4.0.8
+xlsxwriter==3.1.9
+python-dotenv==1.0.0

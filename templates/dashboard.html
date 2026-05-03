@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ExamSeat AI — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #6c63ff; --accent2: #ff6584; --accent3: #43e97b;
+    --ink: #0d0d1a; --muted: #8b8ba0; --surface: #f6f6f3; --card: #ffffff;
+    --border: rgba(0,0,0,0.07); --sidebar-w: 240px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans',sans-serif; background: var(--surface); color: var(--ink); display: flex; min-height: 100vh; }
+
+  /* ── Sidebar ─────────────────────────────────────────────────── */
+  .sidebar {
+    width: var(--sidebar-w); background: var(--ink); color: white;
+    display: flex; flex-direction: column; padding: 28px 20px;
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 50;
+  }
+  .sb-logo { font-family: 'Syne',sans-serif; font-weight: 800; font-size: 1.2rem; margin-bottom: 40px; padding-left: 4px; }
+  .sb-logo span { color: var(--accent); }
+  .sb-nav { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .sb-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-radius: 10px; cursor: pointer;
+    font-size: 0.88rem; font-weight: 500; color: rgba(255,255,255,.55);
+    transition: background .15s, color .15s; border: none; background: none; text-align: left; width: 100%;
+  }
+  .sb-item:hover, .sb-item.active { background: rgba(108,99,255,.25); color: white; }
+  .sb-item .icon { font-size: 16px; width: 20px; text-align: center; }
+  .sb-section { font-size: 0.67rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.25); padding: 16px 14px 6px; }
+  .sb-bottom { padding-top: 20px; border-top: 1px solid rgba(255,255,255,.08); }
+  .sb-user { display: flex; align-items: center; gap: 10px; padding: 8px 14px; }
+  .sb-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; }
+  .sb-user-info { font-size: 0.78rem; }
+  .sb-user-info .name { color: white; font-weight: 500; }
+  .sb-user-info .role { color: rgba(255,255,255,.35); }
+
+  /* ── Main ────────────────────────────────────────────────────── */
+  .main { margin-left: var(--sidebar-w); flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
+  .topbar {
+    background: white; border-bottom: 1px solid var(--border);
+    padding: 16px 32px; display: flex; align-items: center;
+    justify-content: space-between; position: sticky; top: 0; z-index: 10;
+  }
+  .topbar-left h2 { font-family: 'Syne',sans-serif; font-weight: 700; font-size: 1.1rem; }
+  .topbar-left p  { font-size: 0.8rem; color: var(--muted); }
+  .topbar-actions { display: flex; gap: 10px; align-items: center; }
+  .btn { border: none; border-radius: 10px; padding: 9px 20px; font-family: 'DM Sans',sans-serif; font-size: 0.86rem; font-weight: 500; cursor: pointer; transition: transform .12s, box-shadow .12s; }
+  .btn-accent { background: var(--accent); color: white; }
+  .btn-accent:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(108,99,255,.35); }
+  .btn-outline { background: white; color: var(--ink); border: 1.5px solid var(--border); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: #fee2e2; color: #b91c1c; }
+
+  /* ── Pages ────────────────────────────────────────────────────── */
+  .page { display: none; padding: 28px 32px; }
+  .page.active { display: block; }
+
+  /* ── Stat cards ───────────────────────────────────────────────── */
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 16px; margin-bottom: 28px; }
+  .stat-card {
+    background: white; border-radius: 14px; padding: 20px 22px;
+    border: 1px solid var(--border); position: relative; overflow: hidden;
+    transition: transform .2s, box-shadow .2s;
+  }
+  .stat-card:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(0,0,0,.08); }
+  .stat-card::after { content: ''; position: absolute; top: -30px; right: -30px; width: 100px; height: 100px; border-radius: 50%; opacity: .06; }
+  .stat-card.c1::after { background: var(--accent); }
+  .stat-card.c2::after { background: var(--accent2); }
+  .stat-card.c3::after { background: var(--accent3); }
+  .stat-card.c4::after { background: #f59e0b; }
+  .stat-label { font-size: 0.78rem; color: var(--muted); font-weight: 500; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .06em; }
+  .stat-value { font-family: 'Syne',sans-serif; font-size: 2.2rem; font-weight: 800; letter-spacing: -.03em; }
+  .stat-sub   { font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+
+  /* ── Table ────────────────────────────────────────────────────── */
+  .table-card { background: white; border-radius: 14px; border: 1px solid var(--border); overflow: hidden; }
+  .table-header { padding: 18px 22px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .table-header h3 { font-family: 'Syne',sans-serif; font-weight: 700; font-size: 0.95rem; }
+  .search-box { padding: 8px 14px; border: 1.5px solid var(--border); border-radius: 8px; font-family: 'DM Sans',sans-serif; font-size: 0.85rem; outline: none; transition: border-color .2s; }
+  .search-box:focus { border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #f9f9f7; padding: 11px 16px; text-align: left; font-size: 0.75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--border); }
+  td { padding: 12px 16px; font-size: 0.86rem; border-bottom: 1px solid rgba(0,0,0,.04); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f9f9f7; }
+  .dept-badge { display: inline-block; padding: 3px 10px; border-radius: 100px; font-size: 0.72rem; font-weight: 600; }
+  .dept-cs  { background: #ede9ff; color: #5b4fcf; }
+  .dept-it  { background: #fce7f3; color: #be185d; }
+  .dept-ec  { background: #d1fae5; color: #065f46; }
+  .dept-me  { background: #fef3c7; color: #92400e; }
+  .dept-gen { background: #f3f4f6; color: #4b5563; }
+
+  /* ── Seat Grid ─────────────────────────────────────────────────── */
+  .hall-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+  .hall-tab { padding: 8px 18px; border-radius: 8px; border: 1.5px solid var(--border); background: white; cursor: pointer; font-family: 'DM Sans',sans-serif; font-size: 0.84rem; font-weight: 500; transition: all .15s; }
+  .hall-tab.active, .hall-tab:hover { border-color: var(--accent); background: var(--accent); color: white; }
+  .seat-grid-wrap { background: white; border-radius: 14px; border: 1px solid var(--border); padding: 24px; overflow-x: auto; }
+  .grid-row { display: flex; gap: 6px; margin-bottom: 6px; }
+  .grid-seat {
+    min-width: 60px; height: 44px; border-radius: 8px;
+    font-size: 0.62rem; font-weight: 600;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; line-height: 1.3; cursor: pointer;
+    transition: transform .15s, box-shadow .15s; border: 1.5px solid transparent;
+  }
+  .grid-seat:hover { transform: scale(1.07); box-shadow: 0 4px 12px rgba(0,0,0,.12); z-index: 2; position: relative; }
+  .grid-seat.empty { background: #f3f4f6; border-style: dashed; border-color: #d1d5db; }
+  .grid-seat .s-roll { font-size: 0.55rem; opacity: 0.65; }
+  .row-label { width: 28px; display: flex; align-items: center; justify-content: center; font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+  .col-labels { display: flex; gap: 6px; margin-bottom: 4px; padding-left: 34px; }
+  .col-label { min-width: 60px; text-align: center; font-size: 0.7rem; color: var(--muted); font-weight: 600; }
+
+  /* ── AI Chatbot ─────────────────────────────────────────────── */
+  .chat-wrap { display: flex; gap: 24px; height: calc(100vh - 200px); }
+  .chat-box { flex: 1; background: white; border-radius: 14px; border: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+  .chat-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+  .ai-avatar { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #a855f7); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .chat-header h3 { font-family: 'Syne',sans-serif; font-weight: 700; font-size: 0.95rem; }
+  .chat-status { font-size: 0.75rem; color: #22c55e; }
+  .chat-messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .msg { max-width: 80%; display: flex; flex-direction: column; gap: 4px; }
+  .msg.user { align-self: flex-end; align-items: flex-end; }
+  .msg.bot  { align-self: flex-start; }
+  .msg-bubble {
+    padding: 12px 16px; border-radius: 16px; font-size: 0.88rem; line-height: 1.6;
+  }
+  .msg.user .msg-bubble { background: var(--accent); color: white; border-radius: 16px 4px 16px 16px; }
+  .msg.bot  .msg-bubble { background: #f3f4f6; color: var(--ink); border-radius: 4px 16px 16px 16px; }
+  .msg-time { font-size: 0.68rem; color: var(--muted); }
+  .chat-input-row { padding: 16px 20px; border-top: 1px solid var(--border); display: flex; gap: 10px; }
+  .chat-input { flex: 1; padding: 11px 16px; border: 1.5px solid var(--border); border-radius: 10px; font-family: 'DM Sans',sans-serif; font-size: 0.88rem; outline: none; transition: border-color .2s; }
+  .chat-input:focus { border-color: var(--accent); }
+  .chat-send { background: var(--accent); color: white; border: none; border-radius: 10px; padding: 11px 18px; font-size: 1rem; cursor: pointer; transition: transform .12s; }
+  .chat-send:hover { transform: scale(1.05); }
+  .chat-sidebar { width: 220px; display: flex; flex-direction: column; gap: 12px; }
+  .chat-sidebar h4 { font-family: 'Syne',sans-serif; font-weight: 700; font-size: 0.85rem; margin-bottom: 4px; }
+  .quick-q { background: white; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; font-size: 0.82rem; cursor: pointer; transition: border-color .2s, background .2s; }
+  .quick-q:hover { border-color: var(--accent); background: rgba(108,99,255,.04); }
+
+  /* ── Allocate page ─────────────────────────────────────────────── */
+  .alloc-card { background: white; border-radius: 14px; border: 1px solid var(--border); padding: 28px; max-width: 560px; }
+  .form-group { margin-bottom: 18px; }
+  label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .05em; }
+  select, input[type=text], input[type=number] { width: 100%; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 9px; font-family: 'DM Sans',sans-serif; font-size: 0.9rem; outline: none; transition: border-color .2s; background: white; }
+  select:focus, input:focus { border-color: var(--accent); }
+  .constraint-checks { display: flex; flex-direction: column; gap: 10px; }
+  .check-item { display: flex; align-items: center; gap: 10px; font-size: 0.88rem; }
+  .check-item input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .alloc-result { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 16px 20px; margin-top: 20px; display: none; }
+  .alloc-result.show { display: block; }
+  .typing-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); margin: 0 2px; animation: typingBounce .6s infinite alternate; }
+  .typing-dot:nth-child(2) { animation-delay: .2s; }
+  .typing-dot:nth-child(3) { animation-delay: .4s; }
+  @keyframes typingBounce { from { transform: translateY(0); } to { transform: translateY(-6px); } }
+
+  /* ── Exports ─────────────────────────────────────────────────── */
+  .export-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 16px; max-width: 700px; }
+  .export-card { background: white; border-radius: 14px; border: 1px solid var(--border); padding: 24px; text-align: center; transition: transform .2s, box-shadow .2s; }
+  .export-card:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(0,0,0,.08); }
+  .export-icon { font-size: 40px; margin-bottom: 12px; }
+  .export-card h3 { font-family: 'Syne',sans-serif; font-weight: 700; font-size: 0.95rem; margin-bottom: 6px; }
+  .export-card p  { font-size: 0.82rem; color: var(--muted); margin-bottom: 16px; }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<aside class="sidebar">
+  <div class="sb-logo">Exam<span>Seat</span> AI</div>
+
+  <nav class="sb-nav">
+    <div class="sb-section">Main</div>
+    <button class="sb-item active" onclick="showPage('overview', this)">
+      <span class="icon">📊</span> Overview
+    </button>
+    <button class="sb-item" onclick="showPage('allocate', this)">
+      <span class="icon">🧠</span> AI Allocate
+    </button>
+    <button class="sb-item" onclick="showPage('seats', this)">
+      <span class="icon">🪑</span> Seat Grid
+    </button>
+
+    <div class="sb-section">Data</div>
+    <button class="sb-item" onclick="showPage('students', this)">
+      <span class="icon">👥</span> Students
+    </button>
+    <button class="sb-item" onclick="showPage('halls', this)">
+      <span class="icon">🏛️</span> Halls
+    </button>
+
+    <div class="sb-section">Tools</div>
+    <button class="sb-item" onclick="showPage('chatbot', this)">
+      <span class="icon">💬</span> AI Chatbot
+    </button>
+    <button class="sb-item" onclick="showPage('exports', this)">
+      <span class="icon">📄</span> Export Reports
+    </button>
+
+    <button class="sb-item" onclick="window.location.href='/'">
+      <span class="icon">⬆️</span> Upload Data
+    </button>
+  </nav>
+
+  <div class="sb-bottom">
+    <div class="sb-user">
+      <div class="sb-avatar">A</div>
+      <div class="sb-user-info">
+        <div class="name">Admin</div>
+        <div class="role">Controller of Exams</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- Main -->
+<main class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <h2 id="page-title">Overview</h2>
+      <p id="page-sub">Real-time allocation dashboard</p>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-outline" onclick="loadStats()">↻ Refresh</button>
+      <button class="btn btn-accent" onclick="showPage('allocate', null)">⚡ Run Allocation</button>
+    </div>
+  </div>
+
+  <!-- ── Overview Page ─── -->
+  <div class="page active" id="page-overview">
+    <div class="stat-grid">
+      <div class="stat-card c1">
+        <div class="stat-label">Total Students</div>
+        <div class="stat-value" id="stat-students">—</div>
+        <div class="stat-sub">Uploaded from Excel</div>
+      </div>
+      <div class="stat-card c2">
+        <div class="stat-label">Exam Halls</div>
+        <div class="stat-value" id="stat-halls">—</div>
+        <div class="stat-sub">Available halls</div>
+      </div>
+      <div class="stat-card c3">
+        <div class="stat-label">Total Capacity</div>
+        <div class="stat-value" id="stat-capacity">—</div>
+        <div class="stat-sub">Seats across all halls</div>
+      </div>
+      <div class="stat-card c4">
+        <div class="stat-label">Allocations</div>
+        <div class="stat-value" id="stat-allocs">—</div>
+        <div class="stat-sub">Seats assigned by AI</div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-header">
+        <h3>All Exams</h3>
+        <button class="btn btn-accent btn-sm" style="padding:7px 14px;font-size:0.8rem" onclick="showPage('allocate',null)">+ Allocate</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Exam Name</th><th>Date</th><th>Start</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody id="exams-tbody">
+          <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:28px">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Allocate Page ─── -->
+  <div class="page" id="page-allocate">
+    <div class="alloc-card">
+      <h3 style="font-family:'Syne',sans-serif;font-weight:800;font-size:1.2rem;margin-bottom:20px">⚡ Run AI Allocation</h3>
+
+      <div class="form-group">
+        <label>Select Exam</label>
+        <select id="exam-select"><option value="">Loading exams...</option></select>
+      </div>
+
+      <div class="form-group">
+        <label>Allocation Constraints</label>
+        <div class="constraint-checks">
+          <label class="check-item">
+            <input type="checkbox" id="c-dept" checked>
+            No same-department students adjacent
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="c-subject" checked>
+            Isolate same-subject students
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="c-special" checked>
+            Special needs students — front rows
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="c-interleave" checked>
+            Interleave departments across columns
+          </label>
+        </div>
+      </div>
+
+      <button class="btn btn-accent" style="width:100%;padding:13px" onclick="runAllocation()">
+        🧠 Generate AI Seating Plan
+      </button>
+
+      <div class="alloc-result" id="alloc-result"></div>
+    </div>
+  </div>
+
+  <!-- ── Seat Grid Page ─── -->
+  <div class="page" id="page-seats">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <div>
+        <select id="seat-exam-select" onchange="loadSeatGrid()" style="padding:8px 14px;border:1.5px solid var(--border);border-radius:9px;font-family:'DM Sans',sans-serif;font-size:0.88rem;outline:none">
+          <option value="">Select exam...</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px">
+        <div style="font-size:0.75rem;color:var(--muted);display:flex;align-items:center;gap:16px;flex-wrap:wrap" id="grid-legend"></div>
+      </div>
+    </div>
+    <div class="hall-tabs" id="hall-tabs"></div>
+    <div class="seat-grid-wrap" id="seat-grid-wrap">
+      <p style="color:var(--muted);text-align:center;padding:40px">Select an exam to view the seating grid.</p>
+    </div>
+  </div>
+
+  <!-- ── Students Page ─── -->
+  <div class="page" id="page-students">
+    <div class="table-card">
+      <div class="table-header">
+        <h3>All Students</h3>
+        <input class="search-box" type="text" placeholder="Search by name or roll..." oninput="filterStudents(this.value)">
+      </div>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Roll No.</th><th>Name</th><th>Department</th><th>Year</th><th>Special Needs</th></tr>
+        </thead>
+        <tbody id="students-tbody">
+          <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:28px">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Halls Page ─── -->
+  <div class="page" id="page-halls">
+    <div class="table-card">
+      <div class="table-header"><h3>Exam Halls</h3></div>
+      <table>
+        <thead>
+          <tr><th>Hall Name</th><th>Block</th><th>Rows</th><th>Cols</th><th>Capacity</th></tr>
+        </thead>
+        <tbody id="halls-tbody">
+          <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:28px">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── Chatbot Page ─── -->
+  <div class="page" id="page-chatbot">
+    <div class="chat-wrap">
+      <div class="chat-box">
+        <div class="chat-header">
+          <div class="ai-avatar">🤖</div>
+          <div>
+            <h3>ExamBot</h3>
+            <div class="chat-status">● Online — Gemini AI</div>
+          </div>
+        </div>
+        <div class="chat-messages" id="chat-messages">
+          <div class="msg bot">
+            <div class="msg-bubble">
+              Hello! I'm ExamBot, your AI assistant for the exam seating system.
+              I can explain allocation decisions, answer queries about students and halls, and help you understand the constraints used.
+              What would you like to know?
+            </div>
+            <div class="msg-time">Just now</div>
+          </div>
+        </div>
+        <div class="chat-input-row">
+          <input class="chat-input" type="text" id="chat-input" placeholder="Ask anything about the seating system..." onkeydown="if(event.key==='Enter')sendChat()">
+          <button class="chat-send" onclick="sendChat()">➤</button>
+        </div>
+      </div>
+      <div class="chat-sidebar">
+        <h4>Quick questions</h4>
+        <div class="quick-q" onclick="askQuick(this)">How does AI allocate seats?</div>
+        <div class="quick-q" onclick="askQuick(this)">What constraints are applied?</div>
+        <div class="quick-q" onclick="askQuick(this)">How are special needs handled?</div>
+        <div class="quick-q" onclick="askQuick(this)">How to export the seating plan?</div>
+        <div class="quick-q" onclick="askQuick(this)">Why are students interleaved?</div>
+        <div class="quick-q" onclick="askQuick(this)">Explain the database schema</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Exports Page ─── -->
+  <div class="page" id="page-exports">
+    <div class="form-group" style="max-width:300px;margin-bottom:24px">
+      <label>Select Exam</label>
+      <select id="export-exam-select"></select>
+    </div>
+    <div class="export-grid">
+      <div class="export-card">
+        <div class="export-icon">📑</div>
+        <h3>PDF Report</h3>
+        <p>Hall-wise seating charts, formatted and print-ready</p>
+        <button class="btn btn-accent" onclick="exportReport('pdf')">Download PDF</button>
+      </div>
+      <div class="export-card">
+        <div class="export-icon">📊</div>
+        <h3>Excel Spreadsheet</h3>
+        <p>Full allocation data + visual grid view per hall</p>
+        <button class="btn btn-accent" onclick="exportReport('excel')">Download Excel</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+const DEPT_COLORS = {
+  CS:'dept-cs', CSE:'dept-cs', IT:'dept-it', EC:'dept-ec', ECE:'dept-ec',
+  ME:'dept-me', MECH:'dept-me'
+};
+let allStudents = [];
+let currentAllocation = null;
+let currentHall = null;
+
+// ── Navigation ───────────────────────────────────────────────────────────────
+const pageTitles = {
+  overview:'Overview', allocate:'AI Allocation', seats:'Seat Grid',
+  students:'Students', halls:'Halls', chatbot:'AI Chatbot', exports:'Export Reports'
+};
+const pageSubs = {
+  overview:'Real-time allocation dashboard', allocate:'Generate intelligent seating plans',
+  seats:'Visual hall-by-hall grid', students:'Manage student records',
+  halls:'View exam hall configuration', chatbot:'Ask Gemini AI anything',
+  exports:'Download PDF & Excel reports'
+};
+
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  document.getElementById('page-title').textContent = pageTitles[name];
+  document.getElementById('page-sub').textContent   = pageSubs[name];
+
+  if (name === 'students')  loadStudents();
+  if (name === 'halls')     loadHalls();
+  if (name === 'allocate' || name === 'exports' || name === 'seats') loadExamsDropdowns();
+}
+
+// ── Stats ────────────────────────────────────────────────────────────────────
+async function loadStats() {
+  const r = await fetch('/api/stats');
+  const d = await r.json();
+  document.getElementById('stat-students').textContent  = d.students    ?? '—';
+  document.getElementById('stat-halls').textContent     = d.halls       ?? '—';
+  document.getElementById('stat-capacity').textContent  = d.total_capacity ?? '—';
+  document.getElementById('stat-allocs').textContent    = d.allocations ?? '—';
+}
+
+async function loadExamsTable() {
+  const r = await fetch('/api/exams');
+  const exams = await r.json();
+  const tbody = document.getElementById('exams-tbody');
+  if (!exams.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:28px">No exams found. Upload an Excel file first.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = exams.map(e => `
+    <tr>
+      <td><strong>${e.exam_name}</strong></td>
+      <td>${e.exam_date || 'N/A'}</td>
+      <td>${e.start_time || 'N/A'}</td>
+      <td>
+        <span style="padding:3px 10px;border-radius:100px;font-size:.72rem;font-weight:600;
+          background:${e.status==='allocated'?'#d1fae5':'#fef3c7'};
+          color:${e.status==='allocated'?'#065f46':'#92400e'}">
+          ${e.status}
+        </span>
+      </td>
+      <td>
+        <button class="btn btn-outline" style="padding:5px 12px;font-size:.78rem"
+          onclick="quickAllocate(${e.exam_id})">Allocate</button>
+        <button class="btn btn-outline" style="padding:5px 12px;font-size:.78rem;margin-left:4px"
+          onclick="viewGrid(${e.exam_id})">Grid</button>
+      </td>
+    </tr>`).join('');
+}
+
+async function loadExamsDropdowns() {
+  const r = await fetch('/api/exams');
+  const exams = await r.json();
+  ['exam-select','seat-exam-select','export-exam-select'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    sel.innerHTML = '<option value="">Select exam...</option>' +
+      exams.map(e => `<option value="${e.exam_id}">${e.exam_name} (${e.exam_date||'N/A'})</option>`).join('');
+  });
+}
+
+// ── Students ────────────────────────────────────────────────────────────────
+async function loadStudents() {
+  const r = await fetch('/api/students');
+  allStudents = await r.json();
+  renderStudents(allStudents);
+}
+function renderStudents(list) {
+  const tbody = document.getElementById('students-tbody');
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:28px">No students found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map((s, i) => `
+    <tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td><code style="font-size:.82rem">${s.roll_number}</code></td>
+      <td>${s.name}</td>
+      <td><span class="dept-badge ${DEPT_COLORS[s.dept_code]||'dept-gen'}">${s.dept_code||'—'}</span></td>
+      <td>${s.year}</td>
+      <td>${s.special_needs ? `<span style="color:#b45309;font-size:.78rem">⚠ ${s.special_needs}</span>` : '<span style="color:var(--muted)">—</span>'}</td>
+    </tr>`).join('');
+}
+function filterStudents(q) {
+  const f = allStudents.filter(s =>
+    s.name.toLowerCase().includes(q.toLowerCase()) ||
+    s.roll_number.toLowerCase().includes(q.toLowerCase())
+  );
+  renderStudents(f);
+}
+
+// ── Halls ───────────────────────────────────────────────────────────────────
+async function loadHalls() {
+  const r = await fetch('/api/halls');
+  const halls = await r.json();
+  const tbody = document.getElementById('halls-tbody');
+  tbody.innerHTML = halls.map(h => `
+    <tr>
+      <td><strong>${h.hall_name}</strong></td>
+      <td>${h.block}</td>
+      <td>${h.rows}</td>
+      <td>${h.cols}</td>
+      <td><strong>${h.total_capacity}</strong></td>
+    </tr>`).join('');
+}
+
+// ── Allocation ───────────────────────────────────────────────────────────────
+async function runAllocation() {
+  const examId = document.getElementById('exam-select').value;
+  if (!examId) { alert('Please select an exam first.'); return; }
+
+  const result = document.getElementById('alloc-result');
+  result.className = 'alloc-result show';
+  result.innerHTML = `<div style="text-align:center">
+    <span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
+    <p style="margin-top:8px;color:var(--muted);font-size:.85rem">Gemini AI is generating the seating plan...</p>
+  </div>`;
+
+  const constraints = {
+    dept_separation:   document.getElementById('c-dept').checked,
+    subject_isolation: document.getElementById('c-subject').checked,
+    special_needs:     document.getElementById('c-special').checked,
+    interleave:        document.getElementById('c-interleave').checked
+  };
+
+  try {
+    const r = await fetch('/api/allocate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ exam_id: parseInt(examId), constraints })
+    });
+    const data = await r.json();
+
+    if (data.success) {
+      const s = data.stats;
+      result.style.background = '#f0fdf4';
+      result.style.borderColor = '#bbf7d0';
+      result.innerHTML = `
+        <p style="color:#15803d;font-weight:600;margin-bottom:8px">✅ Allocation Complete!</p>
+        <p style="font-size:.84rem;color:#4b5563">
+          <strong>${s.total}</strong> students assigned across
+          <strong>${s.halls_used}</strong> halls ·
+          <strong>${s.depts}</strong> departments ·
+          <strong>${s.subjects}</strong> subjects
+        </p>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button class="btn btn-accent" style="padding:8px 16px;font-size:.82rem" onclick="viewGrid(${examId})">View Grid</button>
+          <button class="btn btn-outline" style="padding:8px 16px;font-size:.82rem" onclick="exportReport('pdf')">Export PDF</button>
+        </div>`;
+      loadStats(); loadExamsTable();
+    } else {
+      result.style.background = '#fef2f2';
+      result.style.borderColor = '#fecaca';
+      result.innerHTML = `<p style="color:#dc2626">❌ ${data.error}</p>`;
+    }
+  } catch(e) {
+    result.innerHTML = `<p style="color:#dc2626">❌ Connection error. Is the Flask server running?</p>`;
+  }
+}
+
+function quickAllocate(examId) {
+  showPage('allocate', null);
+  setTimeout(() => {
+    document.getElementById('exam-select').value = examId;
+  }, 100);
+}
+
+// ── Seat Grid ───────────────────────────────────────────────────────────────
+async function loadSeatGrid() {
+  const examId = document.getElementById('seat-exam-select').value;
+  if (!examId) return;
+
+  const wrap = document.getElementById('seat-grid-wrap');
+  wrap.innerHTML = `<p style="text-align:center;color:var(--muted);padding:40px">Loading allocation...</p>`;
+
+  const r = await fetch(`/api/allocation/${examId}`);
+  const data = await r.json();
+  if (data.error) { wrap.innerHTML = `<p style="color:#dc2626">${data.error}</p>`; return; }
+
+  currentAllocation = data;
+  buildHallTabs(data.halls);
+  if (data.halls.length) renderHallGrid(data.halls[0]);
+}
+
+function buildHallTabs(halls) {
+  const tabs = document.getElementById('hall-tabs');
+  tabs.innerHTML = halls.map((h, i) => `
+    <button class="hall-tab ${i===0?'active':''}" onclick="selectHall(this, ${i})">${h.hall_name}</button>`
+  ).join('');
+}
+
+function selectHall(btn, idx) {
+  document.querySelectorAll('.hall-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderHallGrid(currentAllocation.halls[idx]);
+}
+
+function renderHallGrid(hall) {
+  const wrap = document.getElementById('seat-grid-wrap');
+  const seatMap = {};
+  hall.seats.forEach(s => { seatMap[`${s.row}_${s.col}`] = s; });
+
+  // Build dept color legend
+  const depts = [...new Set(hall.seats.map(s => s.dept))];
+  const legendEl = document.getElementById('grid-legend');
+  const colors = ['#ede9ff','#fce7f3','#d1fae5','#fef3c7','#e0f2fe','#fff7ed'];
+  const textColors = ['#5b4fcf','#be185d','#065f46','#92400e','#0369a1','#c2410c'];
+  const deptColorMap = {};
+  depts.forEach((d, i) => {
+    deptColorMap[d] = { bg: colors[i % colors.length], text: textColors[i % textColors.length] };
+  });
+  legendEl.innerHTML = depts.map(d =>
+    `<span style="display:flex;align-items:center;gap:5px">
+      <span style="width:10px;height:10px;border-radius:3px;background:${deptColorMap[d].bg};border:1px solid ${deptColorMap[d].text}"></span>
+      <span style="font-size:.72rem">${d}</span>
+    </span>`).join('');
+
+  let html = `<div style="font-size:.8rem;font-weight:600;color:var(--muted);margin-bottom:12px">${hall.hall_name} · ${hall.rows} rows × ${hall.cols} cols</div>`;
+
+  // Col headers
+  html += `<div style="display:flex;gap:6px;margin-bottom:4px;padding-left:34px">`;
+  for (let c = 1; c <= hall.cols; c++) {
+    html += `<div style="min-width:62px;text-align:center;font-size:.7rem;color:var(--muted);font-weight:600">${c}</div>`;
+  }
+  html += `</div>`;
+
+  for (let r = 1; r <= hall.rows; r++) {
+    html += `<div style="display:flex;gap:6px;margin-bottom:6px;align-items:center">`;
+    html += `<div style="width:28px;text-align:center;font-size:.72rem;color:var(--muted);font-weight:600">${String.fromCharCode(64+r)}</div>`;
+    for (let c = 1; c <= hall.cols; c++) {
+      const seat = seatMap[`${r}_${c}`];
+      if (seat) {
+        const col = deptColorMap[seat.dept] || { bg: '#f3f4f6', text: '#6b7280' };
+        html += `<div class="grid-seat" style="background:${col.bg};border-color:${col.text};color:${col.text}"
+          title="${seat.name} — ${seat.dept} — ${seat.subject}" onclick="alert('${seat.label}\\n${seat.roll}\\n${seat.name}\\n${seat.dept}\\n${seat.subject}')">
+          <span>${seat.label}</span>
+          <span class="s-roll">${seat.roll.slice(-5)}</span>
+        </div>`;
+      } else {
+        html += `<div class="grid-seat empty" title="Empty seat"></div>`;
+      }
+    }
+    html += `</div>`;
+  }
+
+  wrap.innerHTML = html;
+}
+
+function viewGrid(examId) {
+  showPage('seats', null);
+  setTimeout(() => {
+    document.getElementById('seat-exam-select').value = examId;
+    loadSeatGrid();
+  }, 100);
+}
+
+// ── Chatbot ──────────────────────────────────────────────────────────────────
+async function sendChat() {
+  const input = document.getElementById('chat-input');
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = '';
+
+  addMessage(q, 'user');
+  const typingId = addTyping();
+
+  const examId = document.getElementById('seat-exam-select').value;
+  const r = await fetch('/api/chat', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ question: q, exam_id: examId || null })
+  });
+  const data = await r.json();
+  removeTyping(typingId);
+  addMessage(data.answer || data.error || 'Sorry, I had trouble with that.', 'bot');
+}
+
+function askQuick(el) {
+  document.getElementById('chat-input').value = el.textContent;
+  sendChat();
+}
+
+function addMessage(text, role) {
+  const msgs = document.getElementById('chat-messages');
+  const now = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  const el = document.createElement('div');
+  el.className = `msg ${role}`;
+  el.innerHTML = `<div class="msg-bubble">${text}</div><div class="msg-time">${now}</div>`;
+  msgs.appendChild(el);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function addTyping() {
+  const msgs = document.getElementById('chat-messages');
+  const el = document.createElement('div');
+  el.className = 'msg bot';
+  el.id = 'typing-' + Date.now();
+  el.innerHTML = `<div class="msg-bubble" style="padding:14px 18px">
+    <span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
+  </div>`;
+  msgs.appendChild(el);
+  msgs.scrollTop = msgs.scrollHeight;
+  return el.id;
+}
+function removeTyping(id) { document.getElementById(id)?.remove(); }
+
+// ── Exports ──────────────────────────────────────────────────────────────────
+function exportReport(type) {
+  const examId = document.getElementById('export-exam-select').value ||
+                 document.getElementById('seat-exam-select').value;
+  if (!examId) { alert('Please select an exam first.'); return; }
+  window.open(`/api/export/${type}/${examId}`, '_blank');
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+loadStats();
+loadExamsTable();
+loadExamsDropdowns();
+</script>
+</body>
+</html>
